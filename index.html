@@ -1,0 +1,1330 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>设备报修流程演示</title>
+<!-- 浅色地图用于观看单据交接，深色流程区用于扫读步骤和处置结果。两处共享同一执行状态。 -->
+<style>
+:root {
+  color-scheme: light;
+  --page: #f2f4ee;
+  --paper: #fcfdf9;
+  --ink: #142c36;
+  --muted: #46616a;
+  --line: #cad8d5;
+  --blue: #1455a9;
+  --green: #19694c;
+  --amber: #8a450d;
+  --rail: #162c39;
+  --rail-line: #3a5260;
+  --rail-text: #f1f7f8;
+  --rail-muted: #bbced5;
+  --rail-blue: #a8d6ff;
+  --rail-green: #b0e6c6;
+  --rail-amber: #ffd394;
+  font: 16px/1.48 -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f5f6ef; color: var(--ink); }
+main { width: min(1440px, calc(100% - 80px)); margin-inline: auto; padding: 30px 0 38px; }
+h1, h2, h3, p { margin: 0; }
+h1 { font-size: clamp(1.8rem, 3.7vw, 2.85rem); line-height: 1.15; letter-spacing: -.036em; font-weight: 760; }
+h2 { font-size: 1.05rem; }
+.heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
+.demo-indicator { color: var(--muted); font-size: .875rem; font-weight: 650; white-space: nowrap; }
+.controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 0 0 11px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+fieldset { display: flex; gap: 3px; padding: 3px; margin: 0; border: 1px solid var(--line); border-radius: 8px; min-width: 0; background: #f1f4f0; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.choice { position: relative; }
+.choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.choice input:disabled { cursor: default; }
+.choice span { display: grid; place-items: center; min-height: 44px; padding: 5px 11px; border: 1px solid transparent; border-radius: 5px; font-size: .875rem; white-space: nowrap; }
+.choice input:checked + span { background: white; color: var(--blue); border-color: #bacdd8; font-weight: 650; }
+.choice input:focus-visible + span, button:focus-visible, summary:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+.actions { display: flex; gap: 6px; }
+button { min-width: 44px; min-height: 44px; padding: 5px 14px; border: 1px solid transparent; border-radius: 8px; font: inherit; font-weight: 650; cursor: pointer; }
+button:disabled { cursor: default; opacity: .48; }
+.primary { background: var(--blue); color: white; }
+.primary:hover:not(:disabled) { background: #0f428b; }
+.secondary { background: #fff; color: var(--ink); border-color: var(--line); }
+.secondary:hover:not(:disabled) { background: #ecf2f3; }
+.case-meta { display: flex; align-items: baseline; gap: 13px; flex-wrap: wrap; margin-left: auto; }
+.order-summary { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: .875rem; }
+.order-summary strong { color: var(--ink); font-family: ui-monospace, monospace; font-size: .93rem; letter-spacing: .025em; }
+.order-summary span + span { padding-left: 8px; border-left: 1px solid #bdcbc6; }
+.order-summary[data-tone="warn"] { color: var(--amber); }
+.workbench {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(265px, 23%);
+  overflow: hidden;
+  border: 1px solid #b9ccc7;
+  border-radius: 14px;
+  box-shadow: 0 14px 30px -25px #143b4aab;
+}
+.scene {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  min-width: 0;
+  min-height: 525px;
+  background:
+    radial-gradient(circle at center, #7e99a12e .6px, transparent .9px) 0 0 / 18px 18px,
+    radial-gradient(ellipse at 42% 34%, #fcfdf6, transparent 76%),
+    linear-gradient(152deg, #eaf1ea, #edf3ef 60%, #e4ede8);
+  scroll-margin: 10px;
+}
+.scene-top {
+  position: absolute;
+  z-index: 5;
+  inset: 15px 17px auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  pointer-events: none;
+}
+.scene-top h2 { font-size: 1.05rem; margin-bottom: 3px; }
+.scene-legend { display: flex; gap: 13px; color: var(--muted); font-size: .8125rem; }
+.scene-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.scene-legend span::before { content: ""; width: 10px; height: 7px; border: 1px solid #658eac; border-radius: 2px; background: #cfe3ea; }
+.scene-legend span + span::before { background: #dae7d1; border-color: #809e81; }
+.progress {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--rail-blue);
+  font-size: .875rem;
+  font-weight: 650;
+  text-align: right;
+}
+.progress::before { content: ""; flex: 0 0 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.progress[data-tone="idle"] { color: var(--rail-muted); }
+.progress[data-tone="warn"] { color: var(--rail-amber); }
+.progress[data-tone="done"] { color: var(--rail-green); }
+.world-frame { position: absolute; width: 100%; top: 50%; transform: translateY(-50%); }
+.scene-world {
+  position: relative;
+  aspect-ratio: 1200 / 610;
+  transform: translate(var(--camera-x, 0%), var(--camera-y, 0%)) scale(var(--camera-zoom, 1));
+  transition: transform 880ms cubic-bezier(.2,.72,.26,1);
+}
+#campus, .flow-track, .stations, .worksites { position: absolute; inset: 0; width: 100%; height: 100%; }
+#campus { display: block; pointer-events: none; }
+.flow-track, .stations, .worksites { pointer-events: none; }
+.route-segment, .worksite-link {
+  position: absolute;
+  height: 2px;
+  transform-origin: left center;
+}
+.route-segment { background: repeating-linear-gradient(to right, #7694ab 0 5px, transparent 5px 9px); }
+.route-segment::after {
+  position: absolute;
+  inset: -1px 0;
+  content: "";
+  right: auto;
+  width: 0;
+  border-radius: 3px;
+  background: #3675bd;
+}
+.route-segment[data-state="moving"]::after {
+  width: 100%;
+  background: linear-gradient(to right, #3f7ab9, #62b5f9);
+  box-shadow: 0 0 6px #528fc7a6;
+  transition: width var(--handoff-duration) cubic-bezier(.36,.05,.27,1);
+}
+.route-segment[data-state="passed"]::after { width: 100%; }
+.worksite { --site-color: #317ac4; }
+.worksite[data-status="done"] { --site-color: #2f805e; }
+.worksite:is([data-status="blocked"], [data-status="error"]) { --site-color: #b86a28; }
+.worksite-link {
+  height: 1px;
+  background: repeating-linear-gradient(to right, #819aa68c 0 2px, transparent 2px 6px);
+}
+.worksite-link::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--site-color);
+  opacity: 0;
+}
+.worksite:not([data-status="idle"]) .worksite-link::before { opacity: .52; }
+.worksite[data-status="running"] .worksite-link::before { height: 2px; opacity: .9; }
+.worksite[data-status="running"] .worksite-link::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #eefaff;
+  box-shadow: 0 0 0 1px var(--site-color), 0 0 8px 2px #419bff85;
+  animation: charge-site 440ms cubic-bezier(.36,.05,.27,1) both;
+}
+@keyframes charge-site { to { left: 100%; } }
+.worksite-pin {
+  position: absolute;
+  width: 34px;
+  height: 13px;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  border: 1px solid var(--site-color);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--site-color) 15%, #f4fcf4);
+  opacity: 0;
+}
+.worksite:not([data-status="idle"]) .worksite-pin { opacity: .85; }
+.worksite[data-status="running"] .worksite-pin { animation: site-arrival 420ms 360ms ease-out both; }
+@keyframes site-arrival {
+  0% { opacity: 0; box-shadow: 0 0 0 0 #5f9ddd74; }
+  58% { opacity: 1; }
+  100% { opacity: 1; box-shadow: 0 0 0 9px #5f9ddd00; }
+}
+.worksite-pin::after { content: ""; position: absolute; inset: 3px 7px; background: var(--site-color); border-radius: 50%; opacity: .55; }
+.worksite-tag {
+  position: absolute;
+  transform: translate(-50%, 8px);
+  padding: 1px 6px;
+  border: 1px solid #a6bcb6;
+  border-radius: 4px;
+  background: #f7fcf1f0;
+  color: #3c5961;
+  font-size: .75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.worksite:is([data-status="running"], [data-status="blocked"]) .worksite-tag { border-color: var(--site-color); }
+.worksite[data-status="blocked"] .worksite-tag { border-color: #cc9f67; background: #fff1cf; color: #77400f; }
+.station {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  color: #466471;
+}
+.station-ring {
+  position: absolute;
+  width: 19px;
+  height: 13px;
+  transform: translate(-50%, -50%);
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  background: #fbfcf4;
+}
+.station-tag {
+  position: absolute;
+  left: 0;
+  top: 11px;
+  transform: translateX(-50%);
+  padding: 2px 7px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: #fdfef8;
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 650;
+}
+.station[data-status="running"] { color: var(--blue); }
+.station[data-status="running"] .station-ring { animation: signal 950ms ease-out infinite; }
+.station[data-status="running"] .station-tag { background: var(--blue); color: white; border-color: var(--blue); }
+.station[data-status="done"] { color: var(--green); }
+.station[data-status="done"] .station-tag { background: #e5f3e8; }
+.station:is([data-status="blocked"],[data-status="error"]) { color: var(--amber); }
+.station:is([data-status="blocked"],[data-status="error"]) .station-tag { background: #ffedc4; }
+.stop-gate {
+  display: none;
+  position: absolute;
+  left: 22px;
+  top: -6px;
+  width: 22px;
+  height: 8px;
+  transform: rotate(-8deg);
+  transform-origin: left center;
+  border: 1px solid #9e4720;
+  border-radius: 2px;
+  background: repeating-linear-gradient(-45deg, #a53e2f 0 4px, #ffefcf 4px 7px);
+}
+.stop-gate::before {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 12px;
+  left: -3px;
+  top: -3px;
+  border-radius: 2px;
+  background: #9e4720;
+}
+.station[data-status="blocked"] .stop-gate { display: block; animation: lower-gate 330ms ease-out both; }
+@keyframes lower-gate { from { transform: rotate(-76deg); } to { transform: rotate(-8deg); } }
+@keyframes signal {
+  0% { box-shadow: 0 0 0 0 #165cc967; }
+  100% { box-shadow: 0 0 0 12px #165cc900; }
+}
+.flow-packet {
+  position: absolute;
+  z-index: 3;
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  transform: translate(-50%, -50%);
+  padding: 4px 9px;
+  border: 1px solid #f4faff;
+  border-radius: 999px;
+  background: linear-gradient(155deg, #397ac4, var(--blue) 73%);
+  box-shadow: 0 2px 7px #1a3f6759, inset 0 1px 0 #ffffff38;
+  color: white;
+  font: 700 .75rem/1.2 ui-monospace, "PingFang SC", monospace;
+  white-space: nowrap;
+}
+.flow-packet[data-motion="moving"] { transition: left var(--handoff-duration) cubic-bezier(.36,.05,.27,1), top var(--handoff-duration) cubic-bezier(.36,.05,.27,1); }
+.flow-packet[data-motion="moving"] { box-shadow: 0 0 0 4px #85c4fd63, 0 3px 10px #1a3f6763; }
+.flow-packet[data-tone="warn"] { background: #ffce78; color: #62340a; border-color: #fff7df; }
+.flow-packet[data-tone="done"] { background: var(--green); }
+.packet-paper { width: 9px; height: 12px; border: 1.25px solid currentColor; border-radius: 2px; background: repeating-linear-gradient(to bottom, currentColor 0 1px, transparent 1px 3px) center 3px / 4px 4px no-repeat; }
+.scene-note {
+  position: absolute;
+  z-index: 4;
+  width: max-content;
+  max-width: 236px;
+  transform: translate(-50%, calc(-100% - 21px));
+  --note-accent: var(--blue);
+  --note-paper: #fffff9;
+  --note-edge: #b6cbd1;
+  padding: 9px 12px;
+  border: 1px solid var(--note-edge);
+  border-top: 2px solid var(--note-accent);
+  border-radius: 8px;
+  color: var(--ink);
+  background: var(--note-paper);
+  box-shadow: 0 5px 16px #34576a24;
+  font-size: .8125rem;
+}
+.scene-note::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -5px;
+  width: 8px;
+  height: 8px;
+  transform: translateX(-50%) rotate(45deg);
+  background: var(--note-paper);
+  border-right: 1px solid var(--note-edge);
+  border-bottom: 1px solid var(--note-edge);
+}
+.scene-note strong { display: block; color: var(--note-accent); }
+.scene-note strong, .note-detail { animation: clarify 220ms ease-out both; }
+.scene-note[data-tone="done"] { --note-accent: var(--green); }
+.scene-note[data-tone="warn"] { --note-accent: var(--amber); --note-paper: #fff6df; --note-edge: #d5b383; }
+.scene-note ul { display: grid; gap: 2px; list-style: none; margin: 4px 0 0; padding: 4px 0 0; border-top: 1px solid var(--line); }
+.scene-note li { display: flex; gap: 6px; align-items: baseline; animation: reveal 280ms ease-out both; }
+.scene-note li + li { animation-delay: 240ms; }
+.check-mark { color: var(--green); font-weight: 750; }
+.check-mark[data-passed="false"] { color: var(--amber); }
+@keyframes reveal { from { opacity: .12; } to { opacity: 1; } }
+@keyframes clarify { from { opacity: .65; } to { opacity: 1; } }
+.scene-caption {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  bottom: 14px;
+  width: fit-content;
+  max-width: min(88%, 720px);
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border: 1px solid #c6d5cc;
+  border-radius: 9px;
+  background: #fffff8f7;
+  box-shadow: 0 4px 23px #354c5228, inset 0 1px 0 #fff;
+  text-align: center;
+  font-weight: 650;
+}
+.scene-caption[data-tone="warn"] { color: #6f390d; background: #fff1cc; border-color: #d3aa74; }
+.scene-caption[data-tone="done"] { color: var(--green); }
+.scene-caption span { display: block; animation: clarify 220ms ease-out both; }
+.monitor {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 20px 18px 17px;
+  border-left: 1px solid #223e49;
+  background: var(--rail);
+  color: var(--rail-text);
+}
+.monitor-head { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: 6px 12px; padding-bottom: 12px; border-bottom: 1px solid var(--rail-line); }
+.monitor-head h2 { font-size: 1.04rem; }
+.steps { position: relative; display: flex; flex: 1; flex-direction: column; list-style: none; margin: 15px 0 18px; padding: 0; }
+.step {
+  --step-accent: var(--rail-muted);
+  --step-surface: var(--rail);
+  position: relative;
+  display: grid;
+  flex: 1;
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 10px;
+  min-height: 64px;
+  padding-bottom: 7px;
+}
+.step:last-child { padding-bottom: 0; }
+.step:not(:last-child)::before { content: ""; position: absolute; left: 12px; top: 19px; bottom: -19px; width: 1px; background: #4b6370; }
+.step[data-status="done"]:not(:last-child)::before { background: #73a992; }
+.step[data-status="running"] { --step-accent: var(--rail-blue); --step-surface: #213f52; }
+.step[data-status="done"] { --step-accent: var(--rail-green); }
+.step:is([data-status="blocked"],[data-status="error"]) { --step-accent: var(--rail-amber); --step-surface: #423427; }
+.step-pin {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  margin-top: 6px;
+  border: 1px solid #607b88;
+  border-radius: 50%;
+  background: var(--step-surface);
+  color: var(--step-accent);
+  font: 700 .875rem/1 ui-monospace, monospace;
+}
+.step:not([data-status="idle"]) .step-pin { border-color: var(--step-accent); }
+.step-body { align-self: start; border: 1px solid transparent; border-radius: 7px; padding: 5px 7px; background: var(--step-surface); }
+.step[data-status="running"] .step-body { border-color: #4d7694; }
+.step:is([data-status="blocked"],[data-status="error"]) .step-body { border-color: #9c784e; }
+.step-head { display: flex; align-items: baseline; justify-content: space-between; gap: 3px 7px; flex-wrap: wrap; }
+.step h3 { font-size: 1rem; }
+.step-status, .step p { font-size: .875rem; }
+.step-status { color: var(--step-accent); font-weight: 650; }
+.step p { margin-top: 3px; color: var(--rail-muted); overflow-wrap: anywhere; }
+.result { margin-top: auto; border-top: 1px solid var(--rail-line); border-radius: 0; padding: 13px 3px 3px; }
+.result h3 { font-size: 1rem; }
+.result p { margin-top: 4px; color: var(--rail-muted); font-size: .875rem; }
+.result[data-tone="done"] h3 { color: var(--rail-green); }
+.result[data-tone="warn"] h3 { color: var(--rail-amber); }
+.details { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; margin-top: 10px; align-items: start; }
+details { border-bottom: 1px solid var(--line); }
+summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 650; font-size: .9375rem; }
+dl { margin: 8px 0 0; }
+.field, #events li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; border-top: 1px solid var(--line); font-size: .875rem; }
+dt, #events time, #events .empty { color: var(--muted); }
+dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+dd[data-tone="warn"] { color: var(--amber); }
+#events { margin: 8px 0 0; padding: 0; list-style: none; }
+#events li { justify-content: flex-start; overflow-wrap: anywhere; }
+#events time { font-family: ui-monospace, monospace; white-space: nowrap; }
+
+@media (max-width: 1050px) {
+  main { width: calc(100% - 32px); padding-top: 22px; }
+  .workbench { grid-template-columns: minmax(0, 1fr); }
+  .scene { aspect-ratio: 1200 / 570; min-height: 380px; }
+  .monitor { border-left: 0; border-top: 1px solid #223e49; }
+  .case-meta { margin-left: 0; }
+  .steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 15px; }
+  .step:not(:last-child)::before { display: none; }
+}
+@media (max-width: 600px) {
+  main { width: calc(100% - 24px); padding-top: 16px; }
+  .heading { margin-bottom: 12px; }
+  h1 { font-size: clamp(1.45rem, 7.1vw, 1.8rem); text-wrap: balance; }
+  .controls { gap: 6px; }
+  .actions button { padding-inline: 8px; font-size: .9375rem; }
+  .choice span { padding-inline: 6px; }
+  .case-meta { flex-basis: 100%; justify-content: space-between; gap: 6px; padding-top: 3px; }
+  .scene { min-height: 258px; }
+  .scene-top { inset: 8px 8px auto; }
+  .scene-top h2 { font-size: .875rem; }
+  .scene-legend { display: none; }
+  .scene-caption { width: 93%; bottom: 8px; padding: 5px 8px; font-size: .875rem; }
+  .station-tag, .scene-note { display: none; }
+  .station:is([data-status="running"],[data-status="blocked"]) .station-tag { display: block; top: 8px; padding: 1px 5px; font-size: .75rem; }
+  .station-ring { width: 12px; height: 10px; }
+  .worksite-pin { width: 19px; height: 8px; }
+  .worksite-pin::after { inset: 1px 4px; }
+  .worksite-tag { display: none; }
+  .worksite:is([data-status="running"], [data-status="blocked"]) .worksite-tag { display: block; padding: 1px 4px; font-size: .6875rem; }
+  .stop-gate { left: 10px; width: 13px; height: 6px; top: -4px; }
+  .flow-packet { padding: 3px 4px; font-size: .625rem; }
+  .monitor { padding: 14px 12px; }
+  .steps { display: block; margin: 10px 0 8px; }
+  .step:not(:last-child)::before { display: block; }
+  .step { min-height: 58px; }
+  .step p, .result p { font-size: 1rem; }
+  .details { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-world, .flow-packet[data-motion="moving"], .route-segment[data-state="moving"]::after { transition: none; }
+  .scene-note, .scene-note li, .scene-note strong, .note-detail, .scene-caption span,
+  .station[data-status="running"] .station-ring, .station[data-status="blocked"] .stop-gate,
+  .worksite[data-status="running"] .worksite-pin { animation: none; }
+  .worksite[data-status="running"] .worksite-link::after { display: none; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="heading">
+    <h1>一张报修单，四个智能体</h1>
+  </header>
+  <div class="controls">
+    <fieldset id="sample-options">
+      <legend class="visually-hidden">选择样例</legend>
+      <label class="choice"><input type="radio" name="sample" value="normal" checked><span>正常报修</span></label>
+      <label class="choice"><input type="radio" name="sample" value="missing"><span>缺报警截图</span></label>
+    </fieldset>
+    <div class="actions">
+      <button class="primary" id="submit" type="button">提交报修单</button>
+      <button class="secondary" id="replay" type="button" disabled>重播</button>
+    </div>
+    <div class="case-meta">
+      <p class="order-summary" id="order-summary"></p>
+      <span class="demo-indicator">模拟演示</span>
+    </div>
+  </div>
+  <div class="workbench">
+    <section class="scene" id="scene" aria-labelledby="workflow-title">
+      <div class="scene-top">
+        <div>
+          <h2 id="workflow-title">设备报修地图</h2>
+          <div class="scene-legend"><span>数据路线</span><span>现场工位</span></div>
+        </div>
+      </div>
+      <div class="world-frame" aria-hidden="true">
+        <div class="scene-world" id="scene-world">
+          <canvas id="campus" width="1200" height="610"></canvas>
+          <div class="worksites" id="worksites"></div>
+          <div class="flow-track" id="flow-track"></div>
+          <div class="stations" id="stations"></div>
+          <div class="flow-packet" id="flow-packet">
+            <span class="packet-paper"></span><span id="packet-label"></span>
+          </div>
+          <div class="scene-note" id="scene-note" hidden></div>
+        </div>
+      </div>
+      <p class="scene-caption" id="scene-caption" role="status"></p>
+    </section>
+    <section class="monitor" aria-labelledby="monitor-title">
+      <div class="monitor-head">
+        <h2 id="monitor-title">执行流程</h2>
+        <span class="progress" id="progress">等待提交</span>
+      </div>
+      <ol class="steps" id="steps" aria-label="节点状态"></ol>
+      <section class="result" id="result" aria-labelledby="result-title">
+        <h3 id="result-title">处理结果</h3>
+        <p id="result-detail">提交后可查看派工建议或补件要求。</p>
+      </section>
+    </section>
+  </div>
+  <div class="details">
+    <details>
+      <summary>报修单详情</summary>
+      <dl id="order-details"></dl>
+    </details>
+    <details>
+      <summary>执行记录</summary>
+      <ol id="events" role="log" aria-label="执行记录"></ol>
+    </details>
+  </div>
+</main>
+<script>
+"use strict";
+
+const scenarios = {
+  normal: { reportId: "WX-2601", equipmentId: "CNC-07", alarmCode: "AL-204", symptom: "主轴温度报警", hasAlarmScreenshot: true },
+  missing: { reportId: "WX-2602", equipmentId: "CNC-07", alarmCode: "AL-204", symptom: "主轴温度报警", hasAlarmScreenshot: false }
+};
+const equipmentRegistry = {
+  "CNC-07": { name: "数控加工中心", location: "机加工车间 A 区", team: "机械维保组" }
+};
+
+const stages = [
+  {
+    name: "报修识别", site: "设备区", evidenceTitle: "读取报修单",
+    caption: "设备区提取设备编号、报警信息和附件状态。",
+    idle: "提取设备编号和报警信息", working: "正在读取报修单",
+    run({ form }) {
+      const { equipmentId, alarmCode, symptom, hasAlarmScreenshot } = form;
+      return {
+        data: { equipmentId, alarmCode, symptom, hasAlarmScreenshot },
+        message: `${equipmentId} · ${symptom} · ${hasAlarmScreenshot ? "有截图" : "缺截图"}`
+      };
+    }
+  },
+  {
+    name: "设备核验", site: "维保台", evidenceTitle: "匹配设备台账",
+    caption: "维保台按设备编号查询台账，确认设备位置。",
+    idle: "匹配台账并确认设备位置", working: "正在查询样例设备台账",
+    run({ data }) {
+      const equipment = equipmentRegistry[data.equipmentId];
+      if (!equipment) throw new Error(`样例设备未配置：${data.equipmentId}`);
+      return {
+        data: { ...data, equipment },
+        message: `${equipment.name} · ${equipment.location}`
+      };
+    }
+  },
+  {
+    name: "维修条件判定", site: "技术审核台", evidenceTitle: "核对报修材料",
+    caption: "技术审核台逐项核对故障描述和报警截图。",
+    idle: "核对故障描述和报警截图", working: "正在核对维修所需材料",
+    run({ data }) {
+      const hasSymptom = Boolean(data.symptom.trim());
+      const checks = [
+        { label: hasSymptom ? `故障描述：${data.symptom}` : "未填写故障描述", passed: hasSymptom },
+        { label: data.hasAlarmScreenshot ? `已提供报警截图（${data.alarmCode}）` : "未提供报警截图", passed: data.hasAlarmScreenshot }
+      ];
+      const missing = [hasSymptom ? "" : "补填故障描述", data.hasAlarmScreenshot ? "" : "补传报警截图"].filter(Boolean);
+      if (missing.length) {
+        const request = `请${missing.join("并")}。`;
+        return {
+          status: "blocked",
+          checks,
+          message: request,
+          outcome: { title: "待补件 · 流程已暂停", detail: `技术审核台已拦停。${request}派工台尚未触发。`, tone: "warn" }
+        };
+      }
+      return { data, checks, message: "故障描述和报警截图齐全" };
+    }
+  },
+  {
+    name: "派工建议", site: "派工台", evidenceTitle: "生成派工建议",
+    caption: "派工台根据设备台账和审核结果生成建议。",
+    idle: "确定建议接单班组", working: "正在汇总设备与审核结果",
+    run({ data }) {
+      const { equipment } = data;
+      return {
+        message: `建议派给${equipment.team}`,
+        outcome: {
+          title: "派工建议已生成，待人工确认",
+          detail: `${equipment.location}的 ${data.equipmentId} 建议由${equipment.team}处理。`,
+          tone: "done"
+        }
+      };
+    }
+  }
+];
+
+function drawCampus(canvas) {
+  const ctx = canvas.getContext("2d");
+  const width = 1200;
+  const height = 610;
+  const ink = "#637a89";
+  const mutedInk = "#829599";
+  const paleInk = "#b8c4bc";
+  const sage = "#e2e8d7";
+  const wall = "#f8f7ef";
+  const roof = "#edf0e9";
+  const side = "#e0e8e4";
+  const deckInk = "#7796a5";
+
+  ctx.save();
+  ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+
+  function shape(points, { fill, stroke = ink, weight = 1, closed = true } = {}) {
+    ctx.beginPath();
+    ctx.moveTo(...points[0]);
+    points.slice(1).forEach((point) => ctx.lineTo(...point));
+    if (closed) ctx.closePath();
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = weight;
+      ctx.stroke();
+    }
+  }
+
+  function line(points, stroke = ink, weight = 1) {
+    shape(points, { stroke, weight, closed: false });
+  }
+
+  function gradient(from, to, light, dark) {
+    const paint = ctx.createLinearGradient(...from, ...to);
+    paint.addColorStop(0, light);
+    paint.addColorStop(1, dark);
+    return paint;
+  }
+
+  function shadedFace(points, color, opacity, stroke = ink) {
+    const [lowerRight, , , upperLeft] = points;
+    shape(points, { fill: color, stroke: null });
+    shape(points, {
+      fill: gradient(upperLeft, lowerRight, "#526b7100", opacity),
+      stroke
+    });
+  }
+
+  function oval(x, y, rx, ry, fill, stroke) {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function world(u, v, z = 0) {
+    return [65 + u + v * 0.59, 451 - u * 0.129 + v * 0.7 - z];
+  }
+
+  function plane(u, v, w, d, z = 0) {
+    return [world(u, v, z), world(u + w, v, z), world(u + w, v + d, z), world(u, v + d, z)];
+  }
+
+  function ground(u, v, w, d, fill, stroke = paleInk) {
+    shape(plane(u, v, w, d), { fill, stroke });
+  }
+
+  function facade(u, v, w, low, tall, fill, stroke = ink) {
+    shape([world(u, v, low), world(u + w, v, low), world(u + w, v, low + tall), world(u, v, low + tall)], { fill, stroke });
+  }
+
+  function prism(u, v, w, d, h, palette = [roof, wall, side], z = 0) {
+    const base = plane(u, v, w, d, z);
+    const top = plane(u, v, w, d, z + h);
+    shadedFace([base[1], base[2], top[2], top[1]], palette[2], "#526b712c");
+    shadedFace([base[2], base[3], top[3], top[2]], palette[1], "#526b710e");
+    shadedFace(top, palette[0], "#526b710f");
+  }
+
+  function roofShadow(u, v, w, d, h) {
+    const footprint = plane(u, v, w, d);
+    const shift = h * 0.29;
+    const cast = plane(u + shift, v + shift * 0.45, w, d);
+    shape([footprint[1], cast[1], cast[2], cast[3], footprint[3]], {
+      fill: gradient(footprint[2], cast[2], "#788b7e46", "#788b7e16"),
+      stroke: null
+    });
+  }
+
+  function tree(u, v, size, type) {
+    const [x, y] = world(u, v);
+    oval(x + size * 0.55, y + 1, size * 0.71, size * 0.22, "#9aad9234");
+    line([[x, y], [x, y - size * 0.67]], "#7c8d7d", 1.2);
+    const foliage = gradient([x - 6, y - size], [x + 10, y - 3], "#e2ebd9", "#c8d9c3");
+    if (type === "fir") {
+      shape([[x - size * 0.5, y - 4], [x, y - size * 1.64], [x + size * 0.48, y - 5], [x + 2, y - 3]], { fill: foliage, stroke: "#849889", weight: 0.9 });
+      line([[x, y - size * 1.26], [x + 1, y - 3]], "#9aaf9c", 0.8);
+      return;
+    }
+    shape([[x, y - size * 1.55], [x + size * 0.54, y - size * 1.17], [x + size * 0.48, y - size * 0.65], [x, y - size * 0.44], [x - size * 0.59, y - size * 0.72], [x - size * 0.49, y - size * 1.21]], { fill: foliage, stroke: "#849889", weight: 0.9 });
+    line([[x - 4, y - size], [x, y - size * 0.66], [x + 4, y - size * 1.04]], "#91a995", 0.8);
+  }
+
+  const slab = plane(0, 0, 1004, 170);
+  const slabBottom = slab.map(([x, y]) => [x, y + 10]);
+  shape(slab.map(([x, y]) => [x + 12, y + 15]), { fill: "#71858b19", stroke: null });
+  shape([slab[1], slab[2], slabBottom[2], slabBottom[1]], { fill: "#d9e2dc" });
+  shape([slab[2], slab[3], slabBottom[3], slabBottom[2]], {
+    fill: gradient([120, 527], [190, 582], "#e6e9db", "#ced9cf")
+  });
+  shape(slab, { fill: gradient([175, 361], [710, 585], "#f6f5ec", "#e9ede2"), weight: 1.2 });
+  line([world(4, 167), world(1000, 167)], "#fdfff4a6", 1);
+  ground(3, 3, 998, 24, "#e7eddf", null);
+  ground(20, 142, 276, 18, sage, "#aebcae");
+  ground(541, 142, 137, 18, sage, "#aebcae");
+  ground(713, 140, 217, 20, sage, "#aebcae");
+  ground(20, 25, 70, 64, "#e4eadc", "#b7c3b5");
+  ground(267, 30, 42, 50, "#e4eadc", "#b7c3b5");
+  ground(494, 28, 45, 56, "#e5ebdf", "#b7c3b5");
+  ground(726, 24, 28, 68, "#e7ebdf", "#b7c3b5");
+  ground(938, 22, 48, 72, "#e7ecdf", "#b7c3b5");
+
+  // Each open work cell sits beside the workshop's continuous pedestrian aisle.
+  ground(3, 102, 998, 32, gradient(world(400, 102), world(400, 134), "#dce6e4", "#ebefea"), "#a2b3b5");
+  line([world(10, 106), world(993, 106)], "#fafaed", 1.2);
+  line([world(10, 130), world(993, 130)], "#fafaed", 1.2);
+  ctx.setLineDash([5, 7]);
+  line([world(10, 118), world(993, 118)], "#a5b8b890", 1);
+  ctx.setLineDash([]);
+  const cells = [[108, 29, 144, 65], [330, 29, 141, 65], [550, 28, 144, 65], [787, 26, 135, 68]];
+  for (const [u, v, w, d] of cells) {
+    ground(u - 3, v - 3, w + 6, d + 6, "#e5eae3", "#a5b8b3");
+    ground(u, v, w, d, "#edf0e7", "#bac9c1");
+    shape(plane(u, v + d - 6, w, 6), { fill: "#e4d9ac", stroke: null });
+    for (let offset = 0; offset < w - 4; offset += 9) {
+      line([world(u + offset, v + d), world(u + offset + 4, v + d - 6)], "#a59c72", 0.9);
+    }
+    for (let offset = 14; offset < w; offset += 14) {
+      line([world(u + offset, v + d + 4), world(u + offset, v + d + 7)], "#a5b6b365", 0.8);
+    }
+  }
+  [[150, 32, 88, 48, 54], [339, 35, 122, 40, 48], [560, 29, 126, 48, 49], [802, 31, 112, 50, 44]].forEach((cell) => roofShadow(...cell));
+  ground(313, 143, 201, 15, "#eaeee6");
+  for (let offset = 327; offset < 513; offset += 20) {
+    line([world(offset, 143), world(offset, 158)], "#a9b9b770", 0.8);
+  }
+
+  // The upper data layer has a light architectural grid and its own edge.
+  const deck = [[55, 277], [1055, 137], [1124, 218], [121, 357]];
+  shape(deck.map(([x, y]) => [x + 8, y + 12]), { fill: "#799ba01f", stroke: null });
+  shape([deck[3], deck[2], [1124, 228], [121, 366]], { fill: "#c0d3db8c", stroke: deckInk });
+  shape([deck[0], deck[3], [121, 366], [55, 286]], { fill: "#c8d8df8a", stroke: deckInk });
+  shape(deck, {
+    fill: gradient([200, 207], [215, 340], "#eff5f4eb", "#deebeed6"),
+    stroke: deckInk,
+    weight: 1.15
+  });
+  line([[124, 361], [1120, 223]], "#eaf6f6bc", 0.85);
+  function deckPoint(u, v) {
+    return [55 + 1000 * u + 66 * v, 277 - 140 * u + 80 * v];
+  }
+  for (let column = 1; column < 26; column++) {
+    const u = column / 26;
+    line([deckPoint(u, 0), deckPoint(u, 1)], column % 5 ? "#b6c6cd6b" : "#9eb3bf8f", 0.75);
+  }
+  for (let row = 1; row < 8; row++) {
+    const v = row / 8;
+    line([deckPoint(0, v), deckPoint(1, v)], row % 2 ? "#b0c4cc68" : "#9eb4be92", 0.75);
+  }
+  line([deckPoint(0.012, 0.045), deckPoint(0.988, 0.045), deckPoint(0.988, 0.96), deckPoint(0.012, 0.96), deckPoint(0.012, 0.045)], "#fdffffd5", 1.15);
+  for (const [uStart, uTurn, uEnd, vStart, vEnd] of [
+    [0.04, 0.12, 0.20, 0.79, 0.64], [0.24, 0.29, 0.34, 0.27, 0.13],
+    [0.45, 0.49, 0.53, 0.80, 0.66], [0.59, 0.64, 0.70, 0.68, 0.87],
+    [0.75, 0.79, 0.84, 0.20, 0.05], [0.81, 0.89, 0.96, 0.78, 0.56],
+  ]) {
+    const from = deckPoint(uStart, vStart);
+    const to = deckPoint(uEnd, vEnd);
+    line([from, deckPoint(uTurn, vStart), deckPoint(uTurn, vEnd), to], "#9aafbb", 0.95);
+    oval(...from, 2.7, 1.8, "#edf3f2", "#9aafbb");
+    oval(...to, 2.7, 1.8, "#edf3f2", "#9aafbb");
+  }
+  for (const [u, v] of [[0.055, 0.27], [0.34, 0.68], [0.55, 0.24], [0.91, 0.69]]) {
+    for (let offset = 0; offset < 3; offset++) {
+      const x = u + offset * 0.007;
+      line([deckPoint(x, v), deckPoint(x, v + 0.045)], "#98aeb790", 0.9);
+    }
+  }
+
+  const teal = ["#bcd9ce", "#91baac", "#739d96"];
+  const paleTeal = ["#ddece1", "#c4dbd0", "#9fbab2"];
+  const steel = ["#e3e9e9", "#c9d8da", "#a8bec1"];
+  const warmSteel = ["#f0ebdc", "#dcd7c7", "#bcbcac"];
+
+  function pole(u, v, z, tall, color = ink) {
+    line([world(u, v, z), world(u, v, z + tall)], color, 1.15);
+  }
+
+  function indicator(u, v, z, tint) {
+    oval(...world(u, v, z), 1.6, 1.45, tint, "#7b938e");
+  }
+
+  function cabinet(u, v, w, d, h) {
+    prism(u, v, w, d, h, steel);
+    const front = v + d;
+    facade(u + 2.5, front, w - 5, 3, h - 7, "#dfebe7", "#8ea4a6");
+    facade(u + 5, front, w - 10, h - 15, 7, "#adc8c1", "#8ba5a2");
+    for (let z = 7; z < h - 19; z += 3.5) {
+      line([world(u + 5, front, z), world(u + w - 8, front, z)], "#8ba0a3", 0.65);
+    }
+    indicator(u + w - 5.5, front, h - 5, "#a8bcac");
+  }
+
+  function bench(u, v, w, d, h, palette = steel) {
+    for (const x of [u, u + w - 2]) {
+      for (const y of [v, v + d - 2]) {
+        prism(x, y, 2, 2, h, palette);
+      }
+    }
+    line([world(u + 1, v + d - 1, 5), world(u + w - 1, v + d - 1, 5)], "#899c9e", 1.1);
+    prism(u - 1.5, v - 1.5, w + 3, d + 3, 3, palette, h);
+    return h + 3;
+  }
+
+  function monitor(u, v, w, h, z, pattern) {
+    prism(u + w * 0.38, v - 1, w * 0.24, 7, 1.6, steel, z);
+    pole(u + w * 0.5, v + 2, z, 12);
+    prism(u, v, w, 3, h, ["#d3dfdf", "#afc9c7", "#8ba7ab"], z + 8);
+    facade(u + 2, v + 3, w - 4, z + 10, h - 4, "#dbeee7", "#7f9c9a");
+    if (pattern === "signal") {
+      line([[0, 2], [3, 2], [6, 6], [9, 0], [12, 4], [16, 4]].map(([x, rise]) => world(u + 3 + x, v + 3, z + 14 + rise)), "#6da59a", 0.95);
+    } else {
+      for (let index = 0; index < 4; index++) {
+        const barHeight = [4, 7, 6, 9][index];
+        facade(u + 4 + index * 4, v + 3, 2, z + 12, barHeight, "#8cacaa", null);
+      }
+    }
+  }
+
+  function handTool(points, color = "#81999b", weight = 1.5) {
+    line(points.map(([u, v, z]) => world(u, v, z)), color, weight);
+  }
+
+  // Production cell: vented control cabinet, CNC spindle, and a safety rail.
+  pole(123, 34, 0, 22, "#97a991");
+  pole(241, 34, 0, 22, "#97a991");
+  line([world(123, 34, 21), world(241, 34, 21)], "#aeb38b", 1.35);
+  cabinet(119, 46, 26, 28, 44);
+  prism(151, 36, 84, 45, 12, steel);
+  prism(154, 38, 77, 39, 42, teal, 12);
+  const glass = gradient(world(160, 77, 49), world(212, 77, 18), "#dfebe3", "#9fbfb8");
+  facade(159, 77, 50, 17, 32, glass, "#658b87");
+  line([world(183, 77, 17), world(183, 77, 49)], "#779b96", 1);
+  facade(177, 77, 12, 30, 13, "#c6ded6", "#8ca9a5");
+  facade(179, 77, 8, 26, 5, "#afc9c0", "#839e9d");
+  line([world(183, 77, 26), world(183, 77, 23)], "#718d8c", 1.35);
+  line([world(166, 77, 20), world(201, 77, 20)], "#75918d", 1.1);
+  line([world(160, 77, 41), world(170, 77, 47)], "#f6faf3c9", 0.9);
+  facade(214, 77, 13, 18, 27, "#cbddd5", "#7c9d97");
+  facade(216, 77, 9, 34, 7, "#88ada7", "#759b95");
+  [218, 223].forEach((x, index) => indicator(x, 77, 28, index ? "#d9b573" : "#a8cdb1"));
+  indicator(223, 77, 23, "#c8a69c");
+  prism(223, 43, 4.5, 5, 6, ["#e3c791", "#d6ba79", "#b9aa7e"], 54);
+
+  // Maintenance bench: tool board, bench vice, screwdriver set, and spare casters.
+  pole(339, 36, 0, 50);
+  pole(458, 36, 0, 50);
+  facade(338, 36, 121, 25, 26, "#d1dfd5", "#93aaa2");
+  for (let x = 347; x < 457; x += 8) {
+    for (let z = 30; z < 50; z += 7) {
+      oval(...world(x, 36, z), 0.68, 0.65, "#879f9888");
+    }
+  }
+  handTool([[353, 36, 32], [353, 36, 44], [350, 36, 48]], "#738f8c", 1.8);
+  handTool([[369, 36, 34], [369, 36, 44], [366, 36, 47]], "#8b9c90", 1.8);
+  handTool([[386, 36, 33], [386, 36, 43]], "#b09d77", 2);
+  handTool([[398, 36, 36], [398, 36, 45], [402, 36, 45]], "#819b95", 1.8);
+  handTool([[434, 36, 34], [434, 36, 45], [439, 36, 47]], "#8b9f9a", 1.7);
+  prism(345, 54, 24, 20, 18, paleTeal);
+  facade(348, 74, 18, 5, 9, "#b4cbc2", "#8fa7a4");
+  const benchTop = bench(337, 42, 118, 36, 24, warmSteel);
+  prism(421, 59, 15, 10, 4, steel, benchTop);
+  prism(422, 61, 4, 6, 5, paleTeal, benchTop + 4);
+  prism(429, 61, 5, 6, 5, paleTeal, benchTop + 4);
+  handTool([[429, 68, benchTop + 3], [435, 72, benchTop + 3]], "#78979a", 1.4);
+  handTool([[399, 61, benchTop], [407, 67, benchTop], [412, 67, benchTop]], "#829f9e", 1.8);
+  handTool([[390, 64, benchTop], [395, 71, benchTop]], "#bb9e63", 1.8);
+  oval(...world(381, 67, benchTop), 4, 2.3, "#b2c9c1", "#879d9d");
+  oval(...world(381, 67, benchTop), 1.4, 0.9, "#e6e8db");
+
+  // Technical review bay: signal screens, a test fixture, and an inspection arm.
+  facade(561, 41, 118, 26, 15, "#dbe8e2", "#8ea6a8");
+  pole(561, 41, 0, 42);
+  pole(679, 41, 0, 42);
+  const deskTop = bench(558, 45, 125, 32, 25, steel);
+  monitor(575, 48, 25, 17, deskTop, "signal");
+  monitor(611, 48, 25, 17, deskTop, "metrics");
+  shape(plane(608, 66, 23, 5, deskTop), { fill: "#a6bfc0", stroke: "#779ca1" });
+  for (let x = 611; x < 630; x += 3) {
+    line([world(x, 67, deskTop), world(x, 69, deskTop)], "#d4e3de", 0.65);
+  }
+  prism(649, 56, 20, 15, 4, paleTeal, deskTop);
+  line([world(655, 60, deskTop + 4), world(655, 60, deskTop + 18), world(665, 63, deskTop + 21), world(667, 66, deskTop + 12)], "#779797", 2.1);
+  oval(...world(655, 60, deskTop + 18), 1.8, 1.7, "#adc4c0", "#7d999a");
+  oval(...world(665, 63, deskTop + 21), 1.8, 1.7, "#adc4c0", "#7d999a");
+  prism(664, 65, 7, 5, 4, teal, deskTop + 5);
+
+  // Dispatch counter: open request board, tablet, and a rolling tool cabinet.
+  pole(804, 36, 0, 53);
+  pole(904, 36, 0, 53);
+  facade(803, 36, 102, 26, 27, "#d4e3dd", "#92a9a5");
+  facade(807, 36, 94, 45, 4, "#bacfc6", null);
+  for (const x of [811, 833, 855, 877]) {
+    facade(x, 36, 15, 30, 13, "#eff0df", "#b0bbb0");
+    for (const z of [34, 37, 40]) {
+      line([world(x + 3, 36, z), world(x + 11, 36, z)], "#94aba1a3", 0.65);
+    }
+  }
+  facade(815, 36, 7, 41, 2.5, "#bccc9f", null);
+  facade(859, 36, 7, 41, 2.5, "#cdbc88", null);
+  const counter = bench(799, 47, 110, 32, 26, paleTeal);
+  monitor(815, 52, 25, 17, counter, "signal");
+  shape(plane(861, 61, 15, 11, counter), { fill: "#f1efdf", stroke: "#a5b4a9" });
+  for (let v = 63; v <= 69; v += 3) {
+    line([world(865, v, counter), world(872, v, counter)], "#98ada5", 0.7);
+  }
+  line([world(875, 61, counter), world(878, 69, counter)], "#7d9a98", 1.2);
+
+  const trolleyX = 881;
+  for (const x of [trolleyX + 3, trolleyX + 27]) {
+    oval(...world(x, 97, 3.5), 2.6, 2.7, "#81999a", "#6c8687");
+  }
+  prism(trolleyX, 84, 31, 13, 18, teal, 4);
+  for (let z = 8; z < 22; z += 5) {
+    line([world(trolleyX + 3, 97, z), world(trolleyX + 28, 97, z)], "#769e96", 0.85);
+    line([world(trolleyX + 12, 97, z + 2), world(trolleyX + 20, 97, z + 2)], "#e1ece2", 0.85);
+  }
+  handTool([[trolleyX + 2, 91, 17], [trolleyX - 4, 91, 24], [trolleyX - 9, 91, 24]], "#779495", 1.5);
+
+  [
+    [22, 45, 10, "fir"], [41, 68, 11], [65, 38, 13], [72, 79, 9, "fir"],
+    [280, 49, 10], [298, 70, 12, "fir"], [502, 48, 13], [520, 70, 11, "fir"],
+    [735, 44, 9], [745, 78, 10, "fir"], [952, 43, 12], [967, 62, 10, "fir"], [969, 84, 13],
+    [33, 151, 11], [66, 154, 13, "fir"], [92, 151, 9], [126, 157, 11], [244, 155, 13, "fir"], [276, 149, 11],
+    [557, 151, 9], [581, 156, 12, "fir"], [616, 151, 14], [648, 155, 11],
+    [731, 151, 12, "fir"], [759, 154, 10], [815, 154, 11], [853, 151, 13, "fir"], [896, 152, 10], [925, 155, 12],
+  ].forEach((spec) => tree(...spec));
+  [138, 280, 620, 792, 951].forEach((x) => {
+    const [poleX, poleY] = world(x, 137);
+    line([[poleX, poleY], [poleX, poleY - 19], [poleX + 5, poleY - 21]], mutedInk, 0.9);
+    line([[poleX + 4, poleY - 21], [poleX + 7, poleY - 21]], mutedInk, 1.5);
+  });
+  ctx.restore();
+}
+
+const labels = { idle: "待触发", running: "处理中", done: "已完成", blocked: "待补件", error: "执行失败" };
+const byId = (id) => document.getElementById(id);
+const sampleOptions = byId("sample-options");
+const submit = byId("submit");
+const replay = byId("replay");
+const eventLog = byId("events");
+const scene = byId("scene");
+const world = byId("scene-world");
+const canvas = byId("campus");
+const packet = byId("flow-packet");
+const packetLabel = byId("packet-label");
+const note = byId("scene-note");
+const caption = byId("scene-caption");
+const progress = byId("progress");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const timing = { overview: 780, transfer: 860, inspect: 980, evidence: 850, reveal: 1150, ending: 550 };
+const points = [[120, 295], [270, 270], [490, 240], [715, 210], [935, 180]];
+const sitePoints = [[284, 414], [499, 393], [730, 353], [949, 330]];
+world.style.setProperty("--handoff-duration", `${timing.transfer}ms`);
+
+function place(element, [x, y]) {
+  element.style.left = `${x / canvas.width * 100}%`;
+  element.style.top = `${y / canvas.height * 100}%`;
+}
+
+function placeSegment(element, from, to) {
+  const dx = to[0] - from[0];
+  const dy = to[1] - from[1];
+  place(element, from);
+  element.style.width = `${Math.hypot(dx, dy) / canvas.width * 100}%`;
+  element.style.transform = `translateY(-50%) rotate(${Math.atan2(dy, dx)}rad)`;
+}
+
+const worksites = sitePoints.map((point, index) => {
+  const site = document.createElement("div");
+  site.className = "worksite";
+  const link = document.createElement("span");
+  link.className = "worksite-link";
+  placeSegment(link, points[index + 1], point);
+  const pin = document.createElement("span");
+  pin.className = "worksite-pin";
+  place(pin, point);
+  const tag = document.createElement("span");
+  tag.className = "worksite-tag";
+  tag.textContent = stages[index].site;
+  place(tag, point);
+  site.append(link, pin, tag);
+  byId("worksites").append(site);
+  return site;
+});
+
+const markers = points.map((point, index) => {
+  const marker = document.createElement("div");
+  marker.className = "station";
+  place(marker, point);
+  const ring = document.createElement("span");
+  ring.className = "station-ring";
+  const tag = document.createElement("span");
+  tag.className = "station-tag";
+  tag.textContent = index === 0 ? "报修单入口" : stages[index - 1].name;
+  marker.append(ring, tag);
+  if (index > 0) {
+    const gate = document.createElement("span");
+    gate.className = "stop-gate";
+    marker.append(gate);
+  }
+  byId("stations").append(marker);
+  return marker;
+});
+
+const routes = stages.map((_, index) => {
+  const route = document.createElement("div");
+  route.className = "route-segment";
+  placeSegment(route, points[index], points[index + 1]);
+  byId("flow-track").append(route);
+  return route;
+});
+
+const cards = stages.map((stage, index) => {
+  const card = document.createElement("li");
+  card.className = "step";
+  const pin = document.createElement("span");
+  pin.className = "step-pin";
+  pin.setAttribute("aria-hidden", "true");
+  const stepBody = document.createElement("div");
+  stepBody.className = "step-body";
+  const head = document.createElement("div");
+  head.className = "step-head";
+  const title = document.createElement("h3");
+  title.textContent = stage.name;
+  const status = document.createElement("span");
+  status.className = "step-status";
+  const detail = document.createElement("p");
+  head.append(title, status);
+  stepBody.append(head, detail);
+  card.append(pin, stepBody);
+  byId("steps").append(card);
+  return { card, pin, status, detail, number: String(index + 1) };
+});
+
+let selected = document.querySelector('input[name="sample"]:checked').value;
+let running = false;
+
+function pause(duration) {
+  return new Promise((resolve) => setTimeout(resolve, duration));
+}
+
+function focusScene(point, sitePoint) {
+  if (!point || reduceMotion.matches) {
+    world.style.setProperty("--camera-zoom", "1");
+    world.style.setProperty("--camera-x", "0%");
+    world.style.setProperty("--camera-y", "0%");
+    return;
+  }
+  const compact = matchMedia("(max-width: 600px)").matches;
+  const zoom = sitePoint ? (compact ? 1.32 : 1.19) : 1.04;
+  const margin = (zoom - 1) * 50;
+  const offset = (position, dimension) => Math.min(margin, Math.max(-margin, (0.5 - position / dimension) * zoom * 100));
+  const focusY = sitePoint ? (point[1] + sitePoint[1]) / 2 : point[1];
+  world.style.setProperty("--camera-zoom", zoom);
+  world.style.setProperty("--camera-x", `${offset(point[0], canvas.width)}%`);
+  world.style.setProperty("--camera-y", `${offset(focusY, canvas.height)}%`);
+}
+
+function setCaption(text, tone = "") {
+  const line = document.createElement("span");
+  line.textContent = text;
+  caption.replaceChildren(line);
+  caption.dataset.tone = tone;
+}
+
+function showNote(index, title, text, tone = "", checks = []) {
+  const label = document.createElement("strong");
+  label.textContent = title;
+  note.replaceChildren(label);
+  if (checks.length) {
+    const list = document.createElement("ul");
+    for (const { label, passed } of checks) {
+      const item = document.createElement("li");
+      const mark = document.createElement("span");
+      mark.className = "check-mark";
+      mark.dataset.passed = passed;
+      mark.textContent = passed ? "✓" : "×";
+      item.append(mark, document.createTextNode(label));
+      list.append(item);
+    }
+    note.append(list);
+  } else {
+    const detail = document.createElement("p");
+    detail.className = "note-detail";
+    detail.textContent = text;
+    note.append(detail);
+  }
+  note.dataset.tone = tone;
+  place(note, points[index + 1]);
+  note.hidden = false;
+}
+
+async function handOff(index) {
+  const route = routes[index];
+  const point = points[index + 1];
+  const site = stages[index].site;
+  note.hidden = true;
+  progress.dataset.tone = "";
+  progress.textContent = `正在交接 · ${site}`;
+  setCaption(index === 0 ? "报修单进入数据路线，前往设备区。" : `上一步处理完成，报修单交给${site}。`);
+  route.dataset.state = "moving";
+  packet.dataset.motion = "moving";
+  place(packet, point);
+  focusScene(point, sitePoints[index]);
+  if (!reduceMotion.matches) await pause(timing.transfer);
+  packet.dataset.motion = "docked";
+  route.dataset.state = "passed";
+}
+
+function showOrder() {
+  const form = scenarios[selected];
+  const summary = byId("order-summary");
+  const ticket = document.createElement("strong");
+  const equipment = document.createElement("span");
+  const proof = document.createElement("span");
+  const screenshotStatus = form.hasAlarmScreenshot ? "已提供报警截图" : "缺报警截图";
+  ticket.textContent = form.reportId;
+  equipment.textContent = form.equipmentId;
+  proof.textContent = screenshotStatus;
+  summary.replaceChildren(ticket, equipment, proof);
+  summary.dataset.tone = form.hasAlarmScreenshot ? "" : "warn";
+
+  const fields = [
+    ["报修单号", form.reportId], ["设备编号", form.equipmentId],
+    ["报警代码", form.alarmCode], ["故障描述", form.symptom],
+    ["报警截图", screenshotStatus, !form.hasAlarmScreenshot]
+  ];
+  byId("order-details").replaceChildren(...fields.map(([name, value, warning]) => {
+    const field = document.createElement("div");
+    field.className = "field";
+    const term = document.createElement("dt");
+    const description = document.createElement("dd");
+    term.textContent = name;
+    description.textContent = value;
+    if (warning) description.dataset.tone = "warn";
+    field.append(term, description);
+    return field;
+  }));
+}
+
+function updateStage(index, status, message) {
+  const view = cards[index];
+  view.card.dataset.status = status;
+  view.pin.textContent = { done: "✓", blocked: "!", error: "!" }[status] ?? view.number;
+  if (status === "running") view.card.setAttribute("aria-current", "step");
+  else view.card.removeAttribute("aria-current");
+  view.status.textContent = labels[status];
+  view.detail.textContent = message;
+  markers[index + 1].dataset.status = status;
+  worksites[index].dataset.status = status;
+  if (status === "idle") return;
+  const name = stages[index].name;
+  if (status === "running") {
+    progress.textContent = `第 ${index + 1} 步 / 共 ${stages.length} 步`;
+    addEvent(`${name}已触发 · ${message}`);
+    return;
+  }
+  addEvent(`${name}${labels[status]} · ${message}`);
+}
+
+function showResult({ title, detail, tone = "" }) {
+  byId("result").dataset.tone = tone;
+  byId("result-title").textContent = title;
+  byId("result-detail").textContent = detail;
+}
+
+function addEvent(message) {
+  eventLog.querySelector(".empty")?.remove();
+  const event = document.createElement("li");
+  const time = document.createElement("time");
+  const now = new Date();
+  time.dateTime = now.toISOString();
+  time.textContent = now.toLocaleTimeString("zh-CN", { hour12: false });
+  const description = document.createElement("span");
+  description.textContent = message;
+  event.append(time, description);
+  eventLog.append(event);
+}
+
+function resetView() {
+  stages.forEach((stage, index) => updateStage(index, "idle", stage.idle));
+  routes.forEach((route) => { route.dataset.state = "waiting"; });
+  markers[0].dataset.status = "idle";
+  packet.dataset.motion = "docked";
+  packet.dataset.tone = "";
+  packetLabel.textContent = scenarios[selected].reportId;
+  place(packet, points[0]);
+  focusScene();
+  note.hidden = true;
+  eventLog.replaceChildren();
+  const placeholder = document.createElement("li");
+  placeholder.className = "empty";
+  placeholder.textContent = "提交报修单后开始记录。";
+  eventLog.append(placeholder);
+  progress.textContent = "等待提交";
+  progress.dataset.tone = "idle";
+  setCaption("提交样例报修单，沿地图查看设备核验、技术审核与派工建议。");
+  showResult({ title: "处理结果", detail: "提交后可查看派工建议或补件要求。" });
+}
+
+async function runWorkflow() {
+  if (running) return;
+  running = true;
+  sampleOptions.disabled = true;
+  submit.disabled = true;
+  replay.disabled = true;
+  resetView();
+  const form = scenarios[selected];
+  let data = {};
+  let activeIndex = 0;
+  addEvent(`已提交样例报修单 ${form.reportId}`);
+  markers[0].dataset.status = "running";
+  setCaption(`报修单 ${form.reportId} 已提交，流程从设备区入口开始。`);
+  showResult({ title: "处理结果", detail: "等待本次报修单的处理结论。" });
+  const sceneBounds = scene.getBoundingClientRect();
+  if (sceneBounds.bottom > innerHeight && sceneBounds.top > 100) {
+    scene.scrollIntoView({ block: "nearest", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  }
+
+  try {
+    await pause(timing.overview);
+    markers[0].dataset.status = "done";
+    for (const [index, stage] of stages.entries()) {
+      activeIndex = index;
+      await handOff(index);
+      updateStage(index, "running", stage.working);
+      showNote(index, stage.name, stage.working);
+      setCaption(stage.caption);
+      await pause(timing.inspect);
+
+      const output = stage.run({ form, data });
+      cards[index].detail.textContent = output.message;
+      showNote(index, stage.evidenceTitle, output.message, "", output.checks);
+      setCaption(`${stage.evidenceTitle} · ${output.message}`);
+      await pause(timing.evidence);
+
+      const status = output.status ?? "done";
+      updateStage(index, status, output.message);
+      if (output.outcome) showResult(output.outcome);
+      if (status === "blocked") {
+        progress.textContent = `暂停于第 ${index + 1} 步`;
+        progress.dataset.tone = "warn";
+        packet.dataset.tone = "warn";
+        packetLabel.textContent = "待补件";
+        showNote(index, stage.site, output.message, "warn");
+        setCaption(`报修单停在${stage.site}。${output.message}`, "warn");
+        return;
+      }
+      data = output.data;
+      showNote(index, `${stage.name}完成`, output.message, "done");
+      setCaption(output.message, "done");
+      await pause(timing.reveal);
+    }
+    progress.textContent = `已完成 ${stages.length} / ${stages.length} 步`;
+    progress.dataset.tone = "done";
+    packet.dataset.tone = "done";
+    packetLabel.textContent = "待确认";
+    await pause(timing.ending);
+    focusScene(points[stages.length]);
+    setCaption("四站流转完成。派工建议已生成，等待人工确认。", "done");
+  } catch (error) {
+    console.error(error);
+    progress.textContent = "执行中断";
+    progress.dataset.tone = "warn";
+    updateStage(activeIndex, "error", "本轮执行中断，可以重播。");
+    setCaption("执行中断，请重播当前样例。", "warn");
+    showResult({ title: "执行中断", detail: "请重播当前样例。", tone: "warn" });
+  } finally {
+    running = false;
+    sampleOptions.disabled = false;
+    submit.disabled = false;
+    replay.disabled = false;
+  }
+}
+
+sampleOptions.addEventListener("change", (event) => {
+  selected = event.target.value;
+  replay.disabled = true;
+  showOrder();
+  resetView();
+});
+submit.addEventListener("click", runWorkflow);
+replay.addEventListener("click", runWorkflow);
+drawCampus(canvas);
+// The drawing is static. Let the camera composite a single decoded image during playback.
+const campusImage = new Image(canvas.width, canvas.height);
+campusImage.id = canvas.id;
+campusImage.alt = "";
+campusImage.addEventListener("load", () => canvas.replaceWith(campusImage), { once: true });
+campusImage.src = canvas.toDataURL("image/png");
+showOrder();
+resetView();
+</script>
+</body>
+</html>
